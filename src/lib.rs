@@ -705,6 +705,16 @@ fn finalized_in_epoch(
 ) -> Result<qcore::finality::FinalizedHeader, String> {
     let length = epoch_length_for(chain_id, epoch_length)?;
     let roster = epoch_roster(roster_json, roster_epoch)?;
+    if roster_epoch == 0 {
+        if let Some(pin) = pinned_roster(&Network {
+            chain_id,
+            genesis: *genesis,
+        }) {
+            if qcore::finality::roster_commitment_of(0, &roster.members) != pin {
+                return Err("the validator roster given is not the one pinned for this network, so its certificate cannot finalize a header".to_string());
+            }
+        }
+    }
     if let Ok(height) = qcore::finality::header_height(header) {
         let epoch = qcore::finality::epoch_of(height, length)?;
         if epoch != roster.epoch {
