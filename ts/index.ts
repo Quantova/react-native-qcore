@@ -99,11 +99,11 @@ export interface QCore {
   mapAddrWordKey(mapDomainTag: bigint, key32Hex: string, word: bigint): string;
   scalarSlotKey(slot: bigint): string;
   checkOrderExpiry(expiry: bigint, nowSecs: bigint): void;
-  verifyFinality(chainId: bigint, genesisHash: string, headerHex: string, certificateHex: string, rosterJson: string, rosterEpoch?: bigint, epochLength?: bigint): string;
+  verifyFinality(chainId: bigint, genesisHash: string, headerHex: string, certificateHex: string, rosterJson: string, rosterEpoch?: bigint, epochLength?: bigint, rotation?: RosterRotation | string): string;
   verifyEvent(eventRootHex: string, leafHex: string, stepsJson: string): boolean;
   verifyTransaction(transactionRootHex: string, txId: string, leafHex: string, stepsJson: string): boolean;
-  confirmTransaction(chainId: bigint, genesisHash: string, txId: string, proofJson: string, finalityJson: string, rosterJson: string, rosterEpoch?: bigint, epochLength?: bigint): string;
-  confirmInclusion(chainId: bigint, genesisHash: string, txId: string, proofJson: string, finalityJson: string, rosterJson: string, rosterEpoch?: bigint, epochLength?: bigint): string;
+  confirmTransaction(chainId: bigint, genesisHash: string, txId: string, proofJson: string, finalityJson: string, rosterJson: string, rosterEpoch?: bigint, epochLength?: bigint, rotation?: RosterRotation | string): string;
+  confirmInclusion(chainId: bigint, genesisHash: string, txId: string, proofJson: string, finalityJson: string, rosterJson: string, rosterEpoch?: bigint, epochLength?: bigint, rotation?: RosterRotation | string): string;
   decodeEvent(leafHex: string): string;
 }
 
@@ -293,11 +293,11 @@ interface QcoreNative {
   defaultValidityBlocks(): string;
   checkOrderExpiry(expiry: string, nowSecs: string): string;
   maxOrderLifetimeSecs(): string;
-  verifyFinality(chainId: string, genesisHex: string, epochLength: string, rosterEpoch: string, headerHex: string, certificateHex: string, rosterJson: string): string;
+  verifyFinality(chainId: string, genesisHex: string, epochLength: string, rosterEpoch: string, headerHex: string, certificateHex: string, rosterJson: string, rotationJson: string): string;
   verifyEvent(eventRootHex: string, leafHex: string, stepsJson: string): string;
   verifyTransaction(transactionRootHex: string, txId: string, leafHex: string, stepsJson: string): string;
-  confirmTransaction(chainId: string, genesisHex: string, epochLength: string, rosterEpoch: string, txId: string, proofJson: string, finalityJson: string, rosterJson: string): string;
-  confirmInclusion(chainId: string, genesisHex: string, epochLength: string, rosterEpoch: string, txId: string, proofJson: string, finalityJson: string, rosterJson: string): string;
+  confirmTransaction(chainId: string, genesisHex: string, epochLength: string, rosterEpoch: string, txId: string, proofJson: string, finalityJson: string, rosterJson: string, rotationJson: string): string;
+  confirmInclusion(chainId: string, genesisHex: string, epochLength: string, rosterEpoch: string, txId: string, proofJson: string, finalityJson: string, rosterJson: string, rotationJson: string): string;
   decodeEvent(leafHex: string): string;
   sessionOpen(addressBook: string): string;
   sessionClose(id: string): string;
@@ -393,6 +393,22 @@ const genesis = (hash: string): string => {
     throw new Error('a genesis hash of zeros names no network, pass the genesis of the network this app pins');
   }
   return hash;
+};
+
+const rotationText = (rotation: RosterRotation | string | undefined): string => {
+  if (rotation === undefined) return '';
+  if (typeof rotation === 'string') return rotation;
+  const members = (roster: readonly RosterMember[]) =>
+    roster.map((m) => ({ id: m.id, stake: m.stake, attest_pk: m.attest_pk, root: m.root, root_slots: m.root_slots }));
+  return JSON.stringify({
+    genesis_roster: members(rotation.genesis_roster),
+    rotations: rotation.rotations.map((step) => ({
+      header_bytes: step.header_bytes,
+      certificate: step.certificate,
+      next_roster: members(step.next_roster),
+      proof: step.proof,
+    })),
+  });
 };
 
 function verdict(value: string): boolean {
@@ -607,8 +623,8 @@ export const nativeQCore: QCore = {
   checkOrderExpiry(expiry: bigint, nowSecs: bigint): void {
     native.checkOrderExpiry(u64(expiry), u64(nowSecs));
   },
-  verifyFinality(chainId: bigint, genesisHash: string, headerHex: string, certificateHex: string, rosterJson: string, rosterEpoch: bigint = 0n, epochLength?: bigint): string {
-    return native.verifyFinality(u64(chainId), genesis(genesisHash), epochText(epochLength), u64(rosterEpoch), headerHex, certificateHex, rosterJson);
+  verifyFinality(chainId: bigint, genesisHash: string, headerHex: string, certificateHex: string, rosterJson: string, rosterEpoch: bigint = 0n, epochLength?: bigint, rotation?: RosterRotation | string): string {
+    return native.verifyFinality(u64(chainId), genesis(genesisHash), epochText(epochLength), u64(rosterEpoch), headerHex, certificateHex, rosterJson, rotationText(rotation));
   },
   verifyEvent(eventRootHex: string, leafHex: string, stepsJson: string): boolean {
     return verdict(native.verifyEvent(eventRootHex, leafHex, stepsJson));
@@ -616,11 +632,11 @@ export const nativeQCore: QCore = {
   verifyTransaction(transactionRootHex: string, txId: string, leafHex: string, stepsJson: string): boolean {
     return verdict(native.verifyTransaction(transactionRootHex, txId, leafHex, stepsJson));
   },
-  confirmTransaction(chainId: bigint, genesisHash: string, txId: string, proofJson: string, finalityJson: string, rosterJson: string, rosterEpoch: bigint = 0n, epochLength?: bigint): string {
-    return native.confirmTransaction(u64(chainId), genesis(genesisHash), epochText(epochLength), u64(rosterEpoch), txId, proofJson, finalityJson, rosterJson);
+  confirmTransaction(chainId: bigint, genesisHash: string, txId: string, proofJson: string, finalityJson: string, rosterJson: string, rosterEpoch: bigint = 0n, epochLength?: bigint, rotation?: RosterRotation | string): string {
+    return native.confirmTransaction(u64(chainId), genesis(genesisHash), epochText(epochLength), u64(rosterEpoch), txId, proofJson, finalityJson, rosterJson, rotationText(rotation));
   },
-  confirmInclusion(chainId: bigint, genesisHash: string, txId: string, proofJson: string, finalityJson: string, rosterJson: string, rosterEpoch: bigint = 0n, epochLength?: bigint): string {
-    return native.confirmInclusion(u64(chainId), genesis(genesisHash), epochText(epochLength), u64(rosterEpoch), txId, proofJson, finalityJson, rosterJson);
+  confirmInclusion(chainId: bigint, genesisHash: string, txId: string, proofJson: string, finalityJson: string, rosterJson: string, rosterEpoch: bigint = 0n, epochLength?: bigint, rotation?: RosterRotation | string): string {
+    return native.confirmInclusion(u64(chainId), genesis(genesisHash), epochText(epochLength), u64(rosterEpoch), txId, proofJson, finalityJson, rosterJson, rotationText(rotation));
   },
   decodeEvent(leafHex: string): string {
     return native.decodeEvent(leafHex);
@@ -1077,6 +1093,18 @@ export interface RosterMember {
   root_slots: string;
 }
 
+export interface RosterRotationStep {
+  header_bytes: string;
+  certificate: string;
+  next_roster: readonly RosterMember[];
+  proof: string;
+}
+
+export interface RosterRotation {
+  genesis_roster: readonly RosterMember[];
+  rotations: readonly RosterRotationStep[];
+}
+
 export interface ProofStep {
   sibling: string;
   left: boolean;
@@ -1109,11 +1137,12 @@ export function verifyFinality(
   roster: readonly RosterMember[],
   rosterEpoch: bigint = 0n,
   epochLength?: bigint,
+  rotation?: RosterRotation | string,
 ): FinalizedHeader {
   const pinned = genesis(genesisHash);
   const members = roster.map((m) => ({ id: m.id, stake: m.stake, attest_pk: m.attest_pk, root: m.root, root_slots: m.root_slots }));
   return JSON.parse(
-    native.verifyFinality(u64(chainId), pinned, epochText(epochLength), u64(rosterEpoch), headerHex, certificateHex, JSON.stringify(members)),
+    native.verifyFinality(u64(chainId), pinned, epochText(epochLength), u64(rosterEpoch), headerHex, certificateHex, JSON.stringify(members), rotationText(rotation)),
   ) as FinalizedHeader;
 }
 
@@ -1163,6 +1192,7 @@ function proven(
   roster: readonly RosterMember[] | string,
   rosterEpoch: bigint,
   epochLength: bigint | undefined,
+  rotation: RosterRotation | string | undefined,
 ): ConfirmedTransaction {
   const pinned = genesis(genesisHash);
   if (typeof txId !== 'string') throw new Error('the transaction id must be a string');
@@ -1185,7 +1215,7 @@ function proven(
       : JSON.stringify(roster.map((m) => ({ id: m.id, stake: m.stake, attest_pk: m.attest_pk, root: m.root, root_slots: m.root_slots })));
   const call = inclusionOnly ? native.confirmInclusion : native.confirmTransaction;
   const confirmed = JSON.parse(
-    call(u64(chainId), pinned, epochText(epochLength), u64(rosterEpoch), txId, proofJson, finalityJson, rosterJson),
+    call(u64(chainId), pinned, epochText(epochLength), u64(rosterEpoch), txId, proofJson, finalityJson, rosterJson, rotationText(rotation)),
   ) as { tx_id: string; height: string; index: string; kind: string; outcome: string; header: FinalizedHeader };
   if (confirmed.tx_id !== txId) throw new Error('the native layer confirmed a different transaction');
   if (confirmed.kind !== 'transfer' && confirmed.kind !== 'call') throw new Error('the native layer returned an unknown transaction kind');
@@ -1211,8 +1241,9 @@ export function confirmTransaction(
   roster: readonly RosterMember[] | string,
   rosterEpoch: bigint = 0n,
   epochLength?: bigint,
+  rotation?: RosterRotation | string,
 ): ConfirmedTransaction {
-  return proven(false, chainId, genesisHash, txId, proof, finality, roster, rosterEpoch, epochLength);
+  return proven(false, chainId, genesisHash, txId, proof, finality, roster, rosterEpoch, epochLength, rotation);
 }
 
 export function confirmInclusion(
@@ -1224,8 +1255,9 @@ export function confirmInclusion(
   roster: readonly RosterMember[] | string,
   rosterEpoch: bigint = 0n,
   epochLength?: bigint,
+  rotation?: RosterRotation | string,
 ): ConfirmedTransaction {
-  return proven(true, chainId, genesisHash, txId, proof, finality, roster, rosterEpoch, epochLength);
+  return proven(true, chainId, genesisHash, txId, proof, finality, roster, rosterEpoch, epochLength, rotation);
 }
 
 export function decodeEvent(leafHex: string): ChainEvent {

@@ -694,6 +694,7 @@ fn epoch_roster(roster_json: &str, epoch: u64) -> Result<qcore::finality::Verifi
     })
 }
 
+#[allow(clippy::too_many_arguments)]
 fn finalized_in_epoch(
     chain_id: u64,
     genesis: &[u8; 32],
@@ -702,24 +703,22 @@ fn finalized_in_epoch(
     header: &[u8],
     certificate: &[u8],
     roster_json: &str,
+    rotation_json: &str,
 ) -> Result<qcore::finality::FinalizedHeader, String> {
     let length = epoch_length_for(chain_id, epoch_length)?;
-    let roster = epoch_roster(roster_json, roster_epoch)?;
-    if roster_epoch == 0 {
-        if let Some(pin) = pinned_roster(&Network {
-            chain_id,
-            genesis: *genesis,
-        }) {
-            if qcore::finality::roster_commitment_of(0, &roster.members) != pin {
-                return Err("the validator roster given is not the one pinned for this network, so its certificate cannot finalize a header".to_string());
-            }
-        }
-    }
+    let roster = trusted_roster(
+        chain_id,
+        genesis,
+        length,
+        roster_epoch,
+        roster_json,
+        rotation_json,
+    )?;
     if let Ok(height) = qcore::finality::header_height(header) {
         let epoch = qcore::finality::epoch_of(height, length)?;
         if epoch != roster.epoch {
             return Err(format!(
-                "the header at height {height} lies in epoch {epoch} but the roster given is trusted for epoch {}, refusing a roster from another epoch",
+                "the header at height {height} lies in epoch {epoch} but the roster trusted for it is the roster of epoch {}, refusing to finalize against a roster from another epoch",
                 roster.epoch
             ));
         }
@@ -727,7 +726,137 @@ fn finalized_in_epoch(
     qcore::finality::verify_finality(chain_id, genesis, header, certificate, &roster.members)
 }
 
+struct RotationStep {
+    header: Vec<u8>,
+    certificate: Vec<u8>,
+    next_members: Vec<qcore::finality::RosterMember>,
+    proof: Vec<u8>,
+}
+
+struct Rotation {
+    genesis: Vec<qcore::finality::RosterMember>,
+    steps: Vec<RotationStep>,
+}
+
+fn parse_rotation(rotation_json: &str) -> Result<Rotation, String> {
+    let text = rotation_json.trim();
+    if text.is_empty() {
+        return Err("a header in a later epoch needs the validator roster rotation proofs that walk from the pinned genesis to its epoch, but none were given".to_string());
+    }
+    let parsed = qcore::json::parse(text)?;
+    let genesis = qcore::finality::parse_roster(
+        &parsed
+            .get("genesis_roster")
+            .ok_or("the rotation proof carries no genesis_roster")?
+            .render(),
+    )?;
+    let items = match parsed.get("rotations") {
+        Some(qcore::json::Json::Array(items)) => items,
+        _ => return Err("the rotation proof carries no rotations list".to_string()),
+    };
+    let mut steps = Vec::with_capacity(items.len());
+    for item in items {
+        let header = from_hex(
+            item.get("header_bytes")
+                .and_then(Json::as_str)
+                .ok_or("a rotation step carries no header_bytes")?,
+        )?;
+        let certificate = from_hex(
+            item.get("certificate")
+                .and_then(Json::as_str)
+                .ok_or("a rotation step carries no certificate")?,
+        )?;
+        let next_members = qcore::finality::parse_roster(
+            &item
+                .get("next_roster")
+                .ok_or("a rotation step carries no next_roster")?
+                .render(),
+        )?;
+        let proof = from_hex(
+            item.get("proof")
+                .and_then(Json::as_str)
+                .ok_or("a rotation step carries no proof")?,
+        )?;
+        steps.push(RotationStep {
+            header,
+            certificate,
+            next_members,
+            proof,
+        });
+    }
+    Ok(Rotation { genesis, steps })
+}
+
+fn trusted_roster(
+    chain_id: u64,
+    genesis: &[u8; 32],
+    length: u64,
+    roster_epoch: u64,
+    roster_json: &str,
+    rotation_json: &str,
+) -> Result<qcore::finality::VerifiedRoster, String> {
+    let pin = pinned_roster(&Network {
+        chain_id,
+        genesis: *genesis,
+    });
+    if roster_epoch == 0 {
+        let roster = epoch_roster(roster_json, 0)?;
+        if let Some(pin) = pin {
+            if qcore::finality::roster_commitment_of(0, &roster.members) != pin {
+                return Err("the validator roster given is not the one pinned for this network, so its certificate cannot finalize a header".to_string());
+            }
+        }
+        return Ok(roster);
+    }
+    let pin = match pin {
+        Some(pin) => pin,
+        None => return epoch_roster(roster_json, roster_epoch),
+    };
+    let rotation = parse_rotation(rotation_json)?;
+    if qcore::finality::roster_commitment_of(0, &rotation.genesis) != pin {
+        return Err("the genesis validator roster offered to root the rotation is not the one pinned for this network".to_string());
+    }
+    if rotation.steps.len() as u64 != roster_epoch {
+        return Err(format!(
+            "finalizing a header in epoch {roster_epoch} needs {roster_epoch} roster rotation proofs from the pinned genesis, {} were given",
+            rotation.steps.len()
+        ));
+    }
+    let mut current = qcore::finality::VerifiedRoster {
+        epoch: 0,
+        members: rotation.genesis,
+    };
+    for step in rotation.steps {
+        current = qcore::finality::verify_next_roster(
+            chain_id,
+            genesis,
+            length,
+            &current,
+            &step.header,
+            &step.certificate,
+            step.next_members,
+            &step.proof,
+        )?;
+    }
+    if current.epoch != roster_epoch {
+        return Err(format!(
+            "the rotation proofs prove the roster of epoch {} not epoch {roster_epoch}",
+            current.epoch
+        ));
+    }
+    if !roster_json.trim().is_empty() {
+        let claimed = qcore::finality::parse_roster(roster_json)?;
+        if qcore::finality::roster_commitment_of(roster_epoch, &claimed)
+            != qcore::finality::roster_commitment_of(roster_epoch, &current.members)
+        {
+            return Err("the validator roster offered to certify this header is not the one the rotation proofs prove for its epoch".to_string());
+        }
+    }
+    Ok(current)
+}
+
 #[uniffi::export]
+#[allow(clippy::too_many_arguments)]
 pub fn verify_finality(
     chain_id: u64,
     genesis_hex: String,
@@ -736,6 +865,7 @@ pub fn verify_finality(
     header_hex: String,
     certificate_hex: String,
     roster_json: String,
+    rotation_json: String,
 ) -> Result<String, QcoreError> {
     let genesis = parse_genesis(&genesis_hex).map_err(err)?;
     let header = from_hex(&header_hex).map_err(err)?;
@@ -748,6 +878,7 @@ pub fn verify_finality(
         &header,
         &certificate,
         &roster_json,
+        &rotation_json,
     )
     .map_err(err)?;
     Ok(finalized_json(&verified))
@@ -803,6 +934,7 @@ fn included(
     proof_json: &str,
     finality_json: &str,
     roster_json: &str,
+    rotation_json: &str,
 ) -> Result<Included, String> {
     let genesis = parse_genesis(genesis_hex)?;
     let proof = qcore::json::parse(proof_json)?;
@@ -846,6 +978,7 @@ fn included(
         &header,
         &certificate,
         roster_json,
+        rotation_json,
     )?;
     if verified.height != height {
         return Err("the finalized header is not at the height the proof names".to_string());
@@ -903,6 +1036,7 @@ fn confirmed(
     proof_json: &str,
     finality_json: &str,
     roster_json: &str,
+    rotation_json: &str,
     calls: bool,
 ) -> Result<String, String> {
     let found = included(
@@ -914,6 +1048,7 @@ fn confirmed(
         proof_json,
         finality_json,
         roster_json,
+        rotation_json,
     )?;
     let call = settled_kind(tx_id, &found.leaf, calls)?;
     Ok(rendered(tx_id, &found, call))
@@ -930,6 +1065,7 @@ pub fn confirm_transaction(
     proof_json: String,
     finality_json: String,
     roster_json: String,
+    rotation_json: String,
 ) -> Result<String, QcoreError> {
     confirmed(
         chain_id,
@@ -940,6 +1076,7 @@ pub fn confirm_transaction(
         &proof_json,
         &finality_json,
         &roster_json,
+        &rotation_json,
         false,
     )
     .map_err(err)
@@ -956,6 +1093,7 @@ pub fn confirm_inclusion(
     proof_json: String,
     finality_json: String,
     roster_json: String,
+    rotation_json: String,
 ) -> Result<String, QcoreError> {
     confirmed(
         chain_id,
@@ -966,6 +1104,7 @@ pub fn confirm_inclusion(
         &proof_json,
         &finality_json,
         &roster_json,
+        &rotation_json,
         true,
     )
     .map_err(err)
@@ -3163,6 +3302,7 @@ fn certified(
         &header,
         &certificate,
         roster_json,
+        "",
     )?;
     Ok(Certified {
         height: verified.height,
@@ -4266,6 +4406,7 @@ mod tests {
                 TX_HEADER.to_string(),
                 TX_CERTIFICATE.to_string(),
                 roster.clone(),
+                String::new(),
             )
             .map_err(|refused| refused.to_string())
         };
@@ -6235,6 +6376,7 @@ mod tests {
                 header.to_string(),
                 certificate.to_string(),
                 roster,
+                String::new(),
             )
             .unwrap_err()
             .to_string()
@@ -6350,6 +6492,7 @@ mod tests {
                 TX_HEADER.to_string(),
                 certificate.to_string(),
                 roster,
+                String::new(),
             )
         };
         let verified = run(TX_CERTIFICATE, tx_roster(TX_ATTEST_PK)).expect("verified");
@@ -6398,6 +6541,7 @@ mod tests {
             tx_proof(4242, LEAF_ZERO, &tx_steps(HASH_ONE, false)),
             finality,
             tx_roster(TX_ATTEST_PK),
+            String::new(),
         )
         .unwrap_err()
         .to_string();
@@ -6411,6 +6555,7 @@ mod tests {
             tx_proof(4242, LEAF_ZERO, &tx_steps(HASH_ONE, false)),
             tx_finality(TX_HEADER, TX_CERTIFICATE),
             tx_roster_with(TX_ATTEST_PK, &other_root, "64"),
+            String::new(),
         )
         .unwrap_err()
         .to_string();
@@ -6464,6 +6609,7 @@ mod tests {
                 &proof,
                 finality,
                 roster,
+                "",
             )
             .map(|found| rendered(tx, &found, false))
         };
@@ -6556,6 +6702,7 @@ mod tests {
                 &good,
                 &finality,
                 &roster,
+                "",
             )
             .map(|found| rendered(TX_ZERO, &found, false))
         };
@@ -6573,7 +6720,8 @@ mod tests {
             TX_ZERO.to_string(),
             good.clone(),
             finality.clone(),
-            roster.clone()
+            roster.clone(),
+            String::new()
         )
         .unwrap_err()
         .to_string()
@@ -6585,7 +6733,8 @@ mod tests {
             0,
             TX_HEADER.to_string(),
             TX_CERTIFICATE.to_string(),
-            roster.clone()
+            roster.clone(),
+            String::new()
         )
         .is_err());
         for bad in [
@@ -6605,7 +6754,8 @@ mod tests {
                 0,
                 TX_HEADER.to_string(),
                 TX_CERTIFICATE.to_string(),
-                roster.clone()
+                roster.clone(),
+                String::new()
             )
             .unwrap_err()
             .to_string()
