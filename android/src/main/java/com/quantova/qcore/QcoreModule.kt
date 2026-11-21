@@ -1074,7 +1074,7 @@ class QcoreModule(reactContext: ReactApplicationContext) : ReactContextBaseJavaM
     }
 
     @ReactMethod(isBlockingSynchronousMethod = true)
-    fun verifyFinality(chainId: String, genesisHex: String, epochLength: String, rosterEpoch: String, headerHex: String, certificateHex: String, rosterJson: String): String = guarded {
+    fun verifyFinality(chainId: String, genesisHex: String, epochLength: String, rosterEpoch: String, headerHex: String, certificateHex: String, rosterJson: String, rotationJson: String): String = guarded {
         uniffi.quantova_qcore.verifyFinality(
             u64(chainId, "chain id"),
             genesisHex,
@@ -1083,6 +1083,7 @@ class QcoreModule(reactContext: ReactApplicationContext) : ReactContextBaseJavaM
             headerHex,
             certificateHex,
             rosterJson,
+            rotationJson,
         )
     }
 
@@ -1106,6 +1107,7 @@ class QcoreModule(reactContext: ReactApplicationContext) : ReactContextBaseJavaM
         proofJson: String,
         finalityJson: String,
         rosterJson: String,
+        rotationJson: String,
     ): String = guarded {
         uniffi.quantova_qcore.confirmTransaction(
             u64(chainId, "chain id"),
@@ -1116,6 +1118,7 @@ class QcoreModule(reactContext: ReactApplicationContext) : ReactContextBaseJavaM
             proofJson,
             finalityJson,
             rosterJson,
+            rotationJson,
         )
     }
 
@@ -1129,6 +1132,7 @@ class QcoreModule(reactContext: ReactApplicationContext) : ReactContextBaseJavaM
         proofJson: String,
         finalityJson: String,
         rosterJson: String,
+        rotationJson: String,
     ): String = guarded {
         uniffi.quantova_qcore.confirmInclusion(
             u64(chainId, "chain id"),
@@ -1139,6 +1143,7 @@ class QcoreModule(reactContext: ReactApplicationContext) : ReactContextBaseJavaM
             proofJson,
             finalityJson,
             rosterJson,
+            rotationJson,
         )
     }
 

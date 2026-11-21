@@ -1992,8 +1992,8 @@ class Qcore: NSObject {
         return String(maxOrderLifetimeSecs()) as NSString
     }
 
-    @objc(verifyFinality:genesisHex:epochLength:rosterEpoch:headerHex:certificateHex:rosterJson:)
-    func rnVerifyFinality(_ chainId: String, genesisHex: String, epochLength: String, rosterEpoch: String, headerHex: String, certificateHex: String, rosterJson: String) -> NSString {
+    @objc(verifyFinality:genesisHex:epochLength:rosterEpoch:headerHex:certificateHex:rosterJson:rotationJson:)
+    func rnVerifyFinality(_ chainId: String, genesisHex: String, epochLength: String, rosterEpoch: String, headerHex: String, certificateHex: String, rosterJson: String, rotationJson: String) -> NSString {
         do {
             return try verifyFinality(
                 chainId: try u64(chainId, "chain id"),
@@ -2002,7 +2002,8 @@ class Qcore: NSObject {
                 rosterEpoch: try u64(rosterEpoch, "roster epoch"),
                 headerHex: headerHex,
                 certificateHex: certificateHex,
-                rosterJson: rosterJson
+                rosterJson: rosterJson,
+                rotationJson: rotationJson
             ) as NSString
         } catch { return failure(error) }
     }
@@ -2026,7 +2027,7 @@ class Qcore: NSObject {
         } catch { return failure(error) }
     }
 
-    @objc(confirmTransaction:genesisHex:epochLength:rosterEpoch:txId:proofJson:finalityJson:rosterJson:)
+    @objc(confirmTransaction:genesisHex:epochLength:rosterEpoch:txId:proofJson:finalityJson:rosterJson:rotationJson:)
     func rnConfirmTransaction(
         _ chainId: String,
         genesisHex: String,
@@ -2035,7 +2036,8 @@ class Qcore: NSObject {
         txId: String,
         proofJson: String,
         finalityJson: String,
-        rosterJson: String
+        rosterJson: String,
+        rotationJson: String
     ) -> NSString {
         do {
             return try confirmTransaction(
@@ -2046,12 +2048,13 @@ class Qcore: NSObject {
                 txId: txId,
                 proofJson: proofJson,
                 finalityJson: finalityJson,
-                rosterJson: rosterJson
+                rosterJson: rosterJson,
+                rotationJson: rotationJson
             ) as NSString
         } catch { return failure(error) }
     }
 
-    @objc(confirmInclusion:genesisHex:epochLength:rosterEpoch:txId:proofJson:finalityJson:rosterJson:)
+    @objc(confirmInclusion:genesisHex:epochLength:rosterEpoch:txId:proofJson:finalityJson:rosterJson:rotationJson:)
     func rnConfirmInclusion(
         _ chainId: String,
         genesisHex: String,
@@ -2060,7 +2063,8 @@ class Qcore: NSObject {
         txId: String,
         proofJson: String,
         finalityJson: String,
-        rosterJson: String
+        rosterJson: String,
+        rotationJson: String
     ) -> NSString {
         do {
             return try confirmInclusion(
@@ -2071,7 +2075,8 @@ class Qcore: NSObject {
                 txId: txId,
                 proofJson: proofJson,
                 finalityJson: finalityJson,
-                rosterJson: rosterJson
+                rosterJson: rosterJson,
+                rotationJson: rotationJson
             ) as NSString
         } catch { return failure(error) }
     }
