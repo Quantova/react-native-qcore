@@ -453,6 +453,124 @@ pub fn testnet_genesis_hash() -> Option<String> {
     qcore::TESTNET_GENESIS_HASH.map(|h| to_hex(&h))
 }
 
+#[uniffi::export]
+pub fn mainnet_chain_id() -> u64 {
+    qcore::MAINNET_CHAIN_ID
+}
+
+#[uniffi::export]
+pub fn mainnet_genesis_hash() -> Option<String> {
+    qcore::MAINNET_GENESIS_HASH.map(|h| to_hex(&h))
+}
+
+#[uniffi::export]
+pub fn mainnet_roster_commitment() -> Option<String> {
+    qcore::MAINNET_ROSTER_COMMITMENT.map(|h| to_hex(&h))
+}
+
+#[uniffi::export]
+pub fn header_height(header_hex: String) -> Result<u64, QcoreError> {
+    let header = from_hex(&header_hex).map_err(err)?;
+    qcore::finality::header_height(&header).map_err(err)
+}
+
+#[uniffi::export]
+pub fn roster_commitment(epoch: u64, roster_json: String) -> Result<String, QcoreError> {
+    let roster = qcore::finality::parse_roster(&roster_json).map_err(err)?;
+    Ok(to_hex(&qcore::finality::roster_commitment_of(
+        epoch, &roster,
+    )))
+}
+
+#[uniffi::export]
+#[allow(clippy::too_many_arguments)]
+pub fn verify_next_roster(
+    chain_id: u64,
+    genesis_hex: String,
+    epoch_length: u64,
+    current_epoch: u64,
+    current_roster_json: String,
+    header_hex: String,
+    certificate_hex: String,
+    next_roster_json: String,
+    proof_hex: String,
+) -> Result<u64, QcoreError> {
+    let current = qcore::finality::VerifiedRoster {
+        epoch: current_epoch,
+        members: qcore::finality::parse_roster(&current_roster_json).map_err(err)?,
+    };
+    let next = qcore::finality::verify_next_roster(
+        chain_id,
+        &parse_key32(&genesis_hex)?,
+        epoch_length,
+        &current,
+        &from_hex(&header_hex).map_err(err)?,
+        &from_hex(&certificate_hex).map_err(err)?,
+        qcore::finality::parse_roster(&next_roster_json).map_err(err)?,
+        &from_hex(&proof_hex).map_err(err)?,
+    )
+    .map_err(err)?;
+    Ok(next.epoch)
+}
+
+#[uniffi::export]
+#[allow(clippy::too_many_arguments)]
+pub fn verify_finality_in_epoch(
+    chain_id: u64,
+    genesis_hex: String,
+    epoch_length: u64,
+    epoch: u64,
+    header_hex: String,
+    certificate_hex: String,
+    roster_json: String,
+) -> Result<String, QcoreError> {
+    let roster = qcore::finality::VerifiedRoster {
+        epoch,
+        members: qcore::finality::parse_roster(&roster_json).map_err(err)?,
+    };
+    let verified = qcore::finality::verify_finality_in_epoch(
+        chain_id,
+        &parse_key32(&genesis_hex)?,
+        epoch_length,
+        &roster,
+        &from_hex(&header_hex).map_err(err)?,
+        &from_hex(&certificate_hex).map_err(err)?,
+    )
+    .map_err(err)?;
+    Ok(finalized_json(&verified))
+}
+
+#[uniffi::export]
+#[allow(clippy::too_many_arguments)]
+pub fn bounded_valid_until_for(
+    genesis_secs: Option<u64>,
+    blocks_per_sec: Option<u64>,
+    verified: bool,
+    head: u64,
+    wall_secs: u64,
+    floor: Option<u64>,
+    floor_age_secs: u64,
+) -> Result<u64, QcoreError> {
+    let clock = match (genesis_secs, blocks_per_sec) {
+        (Some(genesis), Some(rate)) => Some(qcore::ChainClock::new(genesis, rate).map_err(err)?),
+        (None, None) => None,
+        _ => {
+            return Err(err(
+                "a chain clock needs both a genesis time and a block rate",
+            ))
+        }
+    };
+    qcore::bounded_valid_until_for(
+        clock.as_ref(),
+        verified,
+        head,
+        wall_secs,
+        floor,
+        floor_age_secs,
+    )
+    .map_err(err)
+}
+
 fn parse_key32(hex: &str) -> Result<[u8; 32], QcoreError> {
     let bytes = from_hex(hex).map_err(err)?;
     if bytes.len() != 32 {

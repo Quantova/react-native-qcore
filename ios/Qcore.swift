@@ -1957,6 +1957,108 @@ class Qcore: NSObject {
         } catch { return failure(error) }
     }
 
+    @objc(boundedValidUntilFor:blocksPerSec:verified:head:wallSecs:floor:floorAgeSecs:)
+    func rnBoundedValidUntilFor(
+        _ genesisSecs: String,
+        blocksPerSec: String,
+        verified: String,
+        head: String,
+        wallSecs: String,
+        floor: String,
+        floorAgeSecs: String
+    ) -> NSString {
+        do {
+            return String(try boundedValidUntilFor(
+                genesisSecs: try optionalU64(genesisSecs, "genesis time"),
+                blocksPerSec: try optionalU64(blocksPerSec, "block rate"),
+                verified: verified == "true",
+                head: try u64(head, "head"),
+                wallSecs: try u64(wallSecs, "wall clock"),
+                floor: try optionalU64(floor, "floor"),
+                floorAgeSecs: try u64(floorAgeSecs, "floor age")
+            )) as NSString
+        } catch { return failure(error) }
+    }
+
+    @objc(mainnetChainId)
+    func rnMainnetChainId() -> NSString {
+        return String(mainnetChainId()) as NSString
+    }
+
+    @objc(mainnetGenesisHash)
+    func rnMainnetGenesisHash() -> NSString {
+        return (mainnetGenesisHash() ?? "") as NSString
+    }
+
+    @objc(mainnetRosterCommitment)
+    func rnMainnetRosterCommitment() -> NSString {
+        return (mainnetRosterCommitment() ?? "") as NSString
+    }
+
+    @objc(headerHeight:)
+    func rnHeaderHeight(_ headerHex: String) -> NSString {
+        do {
+            return String(try headerHeight(headerHex: headerHex)) as NSString
+        } catch { return failure(error) }
+    }
+
+    @objc(rosterCommitment:rosterJson:)
+    func rnRosterCommitment(_ epoch: String, rosterJson: String) -> NSString {
+        do {
+            return try rosterCommitment(epoch: try u64(epoch, "epoch"), rosterJson: rosterJson) as NSString
+        } catch { return failure(error) }
+    }
+
+    @objc(verifyNextRoster:genesisHex:epochLength:currentEpoch:currentRosterJson:headerHex:certificateHex:nextRosterJson:proofHex:)
+    func rnVerifyNextRoster(
+        _ chainId: String,
+        genesisHex: String,
+        epochLength: String,
+        currentEpoch: String,
+        currentRosterJson: String,
+        headerHex: String,
+        certificateHex: String,
+        nextRosterJson: String,
+        proofHex: String
+    ) -> NSString {
+        do {
+            return String(try verifyNextRoster(
+                chainId: try u64(chainId, "chain id"),
+                genesisHex: genesisHex,
+                epochLength: try u64(epochLength, "epoch length"),
+                currentEpoch: try u64(currentEpoch, "roster epoch"),
+                currentRosterJson: currentRosterJson,
+                headerHex: headerHex,
+                certificateHex: certificateHex,
+                nextRosterJson: nextRosterJson,
+                proofHex: proofHex
+            )) as NSString
+        } catch { return failure(error) }
+    }
+
+    @objc(verifyFinalityInEpoch:genesisHex:epochLength:epoch:headerHex:certificateHex:rosterJson:)
+    func rnVerifyFinalityInEpoch(
+        _ chainId: String,
+        genesisHex: String,
+        epochLength: String,
+        epoch: String,
+        headerHex: String,
+        certificateHex: String,
+        rosterJson: String
+    ) -> NSString {
+        do {
+            return try verifyFinalityInEpoch(
+                chainId: try u64(chainId, "chain id"),
+                genesisHex: genesisHex,
+                epochLength: try u64(epochLength, "epoch length"),
+                epoch: try u64(epoch, "roster epoch"),
+                headerHex: headerHex,
+                certificateHex: certificateHex,
+                rosterJson: rosterJson
+            ) as NSString
+        } catch { return failure(error) }
+    }
+
     @objc(headCeiling:wallSecs:)
     func rnHeadCeiling(_ chainName: String, wallSecs: String) -> NSString {
         do {

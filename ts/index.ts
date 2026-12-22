@@ -287,6 +287,40 @@ interface QcoreNative {
     floor: string,
     floorAgeSecs: string,
   ): string;
+  boundedValidUntilFor(
+    genesisSecs: string,
+    blocksPerSec: string,
+    verified: string,
+    head: string,
+    wallSecs: string,
+    floor: string,
+    floorAgeSecs: string,
+  ): string;
+  mainnetChainId(): string;
+  mainnetGenesisHash(): string;
+  mainnetRosterCommitment(): string;
+  headerHeight(headerHex: string): string;
+  rosterCommitment(epoch: string, rosterJson: string): string;
+  verifyNextRoster(
+    chainId: string,
+    genesisHex: string,
+    epochLength: string,
+    currentEpoch: string,
+    currentRosterJson: string,
+    headerHex: string,
+    certificateHex: string,
+    nextRosterJson: string,
+    proofHex: string,
+  ): string;
+  verifyFinalityInEpoch(
+    chainId: string,
+    genesisHex: string,
+    epochLength: string,
+    epoch: string,
+    headerHex: string,
+    certificateHex: string,
+    rosterJson: string,
+  ): string;
   headCeiling(chainName: string, wallSecs: string): string;
   genesisSecs(chainName: string): string;
   maxValidityBlocks(): string;
@@ -1058,6 +1092,94 @@ export function boundedValidUntil(
       floor === null ? '' : u64(floor),
       u64(floorAgeSecs),
     ),
+  );
+}
+
+export function boundedValidUntilFor(
+  genesisSecs: bigint | null | undefined,
+  blocksPerSec: bigint | null | undefined,
+  verified: boolean,
+  head: bigint,
+  wallSecs: bigint,
+  floor: bigint | null | undefined,
+  floorAgeSecs: bigint,
+): bigint {
+  return BigInt(
+    native.boundedValidUntilFor(
+      genesisSecs === null || genesisSecs === undefined ? '' : u64(genesisSecs),
+      blocksPerSec === null || blocksPerSec === undefined ? '' : u64(blocksPerSec),
+      verified ? 'true' : 'false',
+      u64(head),
+      u64(wallSecs),
+      floor === null || floor === undefined ? '' : u64(floor),
+      u64(floorAgeSecs),
+    ),
+  );
+}
+
+export function mainnetChainId(): bigint {
+  return BigInt(native.mainnetChainId());
+}
+
+export function mainnetGenesisHash(): string | null {
+  return native.mainnetGenesisHash() || null;
+}
+
+export function mainnetRosterCommitment(): string | null {
+  return native.mainnetRosterCommitment() || null;
+}
+
+export function headerHeight(headerHex: string): bigint {
+  return BigInt(native.headerHeight(headerHex));
+}
+
+export function rosterCommitment(epoch: bigint, rosterJson: string): string {
+  return native.rosterCommitment(u64(epoch), rosterJson);
+}
+
+export function verifyNextRoster(
+  chainId: bigint,
+  genesisHash: string,
+  epochLength: bigint,
+  epoch: bigint,
+  roster: string,
+  header: string,
+  certificate: string,
+  nextRoster: string,
+  proof: string,
+): bigint {
+  return BigInt(
+    native.verifyNextRoster(
+      u64(chainId),
+      genesisHash,
+      u64(epochLength),
+      u64(epoch),
+      roster,
+      header,
+      certificate,
+      nextRoster,
+      proof,
+    ),
+  );
+}
+
+export function verifyFinalityInEpoch(
+  chainId: bigint,
+  genesisHash: string,
+  epochLength: bigint,
+  epoch: bigint,
+  header: string,
+  certificate: string,
+  roster: string,
+): string {
+  return native.verifyFinalityInEpoch(
+    u64(chainId),
+    genesisHash,
+    u64(epochLength),
+    u64(epoch),
+    header,
+    certificate,
+    roster,
   );
 }
 

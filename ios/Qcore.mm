@@ -256,6 +256,43 @@ RCT_EXTERN__BLOCKING_SYNCHRONOUS_METHOD(boundedValidUntil:(NSString *)chainName
                                         floor:(NSString *)floor
                                         floorAgeSecs:(NSString *)floorAgeSecs)
 
+RCT_EXTERN__BLOCKING_SYNCHRONOUS_METHOD(boundedValidUntilFor:(NSString *)genesisSecs
+                                        blocksPerSec:(NSString *)blocksPerSec
+                                        verified:(NSString *)verified
+                                        head:(NSString *)head
+                                        wallSecs:(NSString *)wallSecs
+                                        floor:(NSString *)floor
+                                        floorAgeSecs:(NSString *)floorAgeSecs)
+
+RCT_EXTERN__BLOCKING_SYNCHRONOUS_METHOD(mainnetChainId)
+
+RCT_EXTERN__BLOCKING_SYNCHRONOUS_METHOD(mainnetGenesisHash)
+
+RCT_EXTERN__BLOCKING_SYNCHRONOUS_METHOD(mainnetRosterCommitment)
+
+RCT_EXTERN__BLOCKING_SYNCHRONOUS_METHOD(headerHeight:(NSString *)headerHex)
+
+RCT_EXTERN__BLOCKING_SYNCHRONOUS_METHOD(rosterCommitment:(NSString *)epoch
+                                        rosterJson:(NSString *)rosterJson)
+
+RCT_EXTERN__BLOCKING_SYNCHRONOUS_METHOD(verifyNextRoster:(NSString *)chainId
+                                        genesisHex:(NSString *)genesisHex
+                                        epochLength:(NSString *)epochLength
+                                        currentEpoch:(NSString *)currentEpoch
+                                        currentRosterJson:(NSString *)currentRosterJson
+                                        headerHex:(NSString *)headerHex
+                                        certificateHex:(NSString *)certificateHex
+                                        nextRosterJson:(NSString *)nextRosterJson
+                                        proofHex:(NSString *)proofHex)
+
+RCT_EXTERN__BLOCKING_SYNCHRONOUS_METHOD(verifyFinalityInEpoch:(NSString *)chainId
+                                        genesisHex:(NSString *)genesisHex
+                                        epochLength:(NSString *)epochLength
+                                        epoch:(NSString *)epoch
+                                        headerHex:(NSString *)headerHex
+                                        certificateHex:(NSString *)certificateHex
+                                        rosterJson:(NSString *)rosterJson)
+
 RCT_EXTERN__BLOCKING_SYNCHRONOUS_METHOD(headCeiling:(NSString *)chainName wallSecs:(NSString *)wallSecs)
 
 RCT_EXTERN__BLOCKING_SYNCHRONOUS_METHOD(genesisSecs:(NSString *)chainName)

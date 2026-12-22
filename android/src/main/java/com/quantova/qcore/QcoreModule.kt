@@ -1043,6 +1043,92 @@ class QcoreModule(reactContext: ReactApplicationContext) : ReactContextBaseJavaM
     }
 
     @ReactMethod(isBlockingSynchronousMethod = true)
+    fun boundedValidUntilFor(
+        genesisSecs: String,
+        blocksPerSec: String,
+        verified: String,
+        head: String,
+        wallSecs: String,
+        floor: String,
+        floorAgeSecs: String,
+    ): String = guarded {
+        uniffi.quantova_qcore.boundedValidUntilFor(
+            optionalU64(genesisSecs, "genesis time"),
+            optionalU64(blocksPerSec, "block rate"),
+            verified == "true",
+            u64(head, "head"),
+            u64(wallSecs, "wall clock"),
+            optionalU64(floor, "floor"),
+            u64(floorAgeSecs, "floor age"),
+        ).toString()
+    }
+
+    @ReactMethod(isBlockingSynchronousMethod = true)
+    fun mainnetChainId(): String = uniffi.quantova_qcore.mainnetChainId().toString()
+
+    @ReactMethod(isBlockingSynchronousMethod = true)
+    fun mainnetGenesisHash(): String = uniffi.quantova_qcore.mainnetGenesisHash() ?: ""
+
+    @ReactMethod(isBlockingSynchronousMethod = true)
+    fun mainnetRosterCommitment(): String = uniffi.quantova_qcore.mainnetRosterCommitment() ?: ""
+
+    @ReactMethod(isBlockingSynchronousMethod = true)
+    fun headerHeight(headerHex: String): String = guarded {
+        uniffi.quantova_qcore.headerHeight(headerHex).toString()
+    }
+
+    @ReactMethod(isBlockingSynchronousMethod = true)
+    fun rosterCommitment(epoch: String, rosterJson: String): String = guarded {
+        uniffi.quantova_qcore.rosterCommitment(u64(epoch, "epoch"), rosterJson)
+    }
+
+    @ReactMethod(isBlockingSynchronousMethod = true)
+    fun verifyNextRoster(
+        chainId: String,
+        genesisHex: String,
+        epochLength: String,
+        currentEpoch: String,
+        currentRosterJson: String,
+        headerHex: String,
+        certificateHex: String,
+        nextRosterJson: String,
+        proofHex: String,
+    ): String = guarded {
+        uniffi.quantova_qcore.verifyNextRoster(
+            u64(chainId, "chain id"),
+            genesisHex,
+            u64(epochLength, "epoch length"),
+            u64(currentEpoch, "roster epoch"),
+            currentRosterJson,
+            headerHex,
+            certificateHex,
+            nextRosterJson,
+            proofHex,
+        ).toString()
+    }
+
+    @ReactMethod(isBlockingSynchronousMethod = true)
+    fun verifyFinalityInEpoch(
+        chainId: String,
+        genesisHex: String,
+        epochLength: String,
+        epoch: String,
+        headerHex: String,
+        certificateHex: String,
+        rosterJson: String,
+    ): String = guarded {
+        uniffi.quantova_qcore.verifyFinalityInEpoch(
+            u64(chainId, "chain id"),
+            genesisHex,
+            u64(epochLength, "epoch length"),
+            u64(epoch, "roster epoch"),
+            headerHex,
+            certificateHex,
+            rosterJson,
+        )
+    }
+
+    @ReactMethod(isBlockingSynchronousMethod = true)
     fun headCeiling(chainName: String, wallSecs: String): String = guarded {
         uniffi.quantova_qcore.headCeiling(chainName, u64(wallSecs, "wall clock")).toString()
     }
